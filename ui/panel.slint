@@ -1,0 +1,519 @@
+import { ScrollView } from "std-widgets.slint";
+
+export global Theme {
+    in property <bool> dark: true;
+    in property <color> accent: #4cc2ff;
+    out property <color> bg: dark ? #242424 : #f3f3f3;
+    out property <color> footer: dark ? #1c1c1c : #e9e9e9;
+    out property <color> card: dark ? #323232 : #fbfbfb;
+    out property <color> card-hover: dark ? #3a3a3a : #f4f4f4;
+    out property <color> stroke: dark ? #3d3d3d : #dedede;
+    out property <color> text: dark ? #ffffff : #1a1a1a;
+    out property <color> dim: dark ? #c5c5c5 : #5d5d5d;
+    out property <color> control: dark ? #9e9e9e : #868686;
+    out property <color> on-accent: dark ? #000000 : #ffffff;
+    out property <string> icons: "Segoe Fluent Icons";
+}
+
+component T inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+component Focus inherits Rectangle {
+    in property <bool> shown;
+    border-width: shown ? 2px : 0px;
+    border-color: Theme.text;
+}
+
+// Botón grande de plan, como los de Acciones rápidas.
+component Tile inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked;
+    horizontal-stretch: 1;
+    height: 76px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checkable: true;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+        ta := TouchArea { clicked => { root.clicked(); } }
+    }
+    box := Rectangle {
+        y: 0;
+        height: 48px;
+        border-radius: 5px;
+        border-width: 1px;
+        border-color: root.active ? Theme.accent : Theme.stroke;
+        background: root.active ? (ta.has-hover ? Theme.accent.with-alpha(0.9) : Theme.accent)
+            : (ta.has-hover ? Theme.card-hover : Theme.card);
+        animate background { duration: 120ms; }
+        T {
+            text: root.icon;
+            font-family: Theme.icons;
+            font-size: 18px;
+            horizontal-alignment: center;
+            color: root.active ? Theme.on-accent : Theme.text;
+        }
+        Focus { shown: fs.has-focus; border-radius: 5px; }
+    }
+    T {
+        y: 52px;
+        height: 20px;
+        width: 100%;
+        text: root.label;
+        font-size: 12px;
+        horizontal-alignment: center;
+    }
+}
+
+component Switch inherits Rectangle {
+    in property <bool> on;
+    in property <bool> hover;
+    width: 40px;
+    height: 20px;
+    border-radius: 10px;
+    border-width: on ? 0px : 1px;
+    border-color: Theme.control;
+    background: on ? Theme.accent : transparent;
+    animate background { duration: 120ms; }
+    Rectangle {
+        width: root.hover ? 14px : 12px;
+        height: self.width;
+        border-radius: self.width / 2;
+        x: (root.on ? 30px : 10px) - self.width / 2;
+        background: root.on ? Theme.on-accent : Theme.control;
+        animate x { duration: 120ms; easing: ease-out; }
+    }
+}
+
+component ToggleRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> note;
+    in property <bool> on;
+    callback toggled(bool);
+    height: note == "" ? 44px : 56px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: ta.has-hover ? Theme.card-hover : Theme.card;
+    accessible-role: checkbox;
+    accessible-label: root.title;
+    accessible-description: root.note;
+    accessible-checkable: true;
+    accessible-checked: root.on;
+    accessible-action-default => { root.toggled(!root.on); }
+
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.toggled(!root.on); return accept; }
+            reject
+        }
+        ta := TouchArea { clicked => { root.toggled(!root.on); } }
+    }
+    T { x: 14px; width: 20px; text: root.icon; font-family: Theme.icons; font-size: 16px; }
+    T { x: 46px; y: root.note == "" ? 0px : 8px; height: root.note == "" ? parent.height : 20px; width: parent.width - 112px; text: root.title; }
+    if root.note != "": T { x: 46px; y: 29px; height: 18px; width: parent.width - 112px; text: root.note; font-size: 12px; color: Theme.dim; }
+    Switch { x: parent.width - 54px; on: root.on; hover: ta.has-hover; }
+    Focus { shown: fs.has-focus; border-radius: 5px; }
+}
+
+component SliderRow inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <int> minimum;
+    in property <int> value;
+    in property <int> step: 5;
+    in property <string> top-label;     // texto cuando está al máximo
+    callback committed(int);
+    property <int> shown: ta.pressed ? drag : value;
+    property <int> drag;
+    property <float> ratio: (shown - minimum) / (100 - minimum);
+    height: 68px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.card;
+    accessible-role: slider;
+    accessible-label: root.title;
+    accessible-value: root.shown;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: 100;
+    accessible-value-step: root.step;
+    accessible-action-increment => { root.committed(min(100, root.value + root.step)); }
+    accessible-action-decrement => { root.committed(max(root.minimum, root.value - root.step)); }
+
+    T { x: 14px; y: 8px; height: 24px; width: 20px; text: root.icon; font-family: Theme.icons; font-size: 16px; }
+    T { x: 46px; y: 8px; height: 24px; width: parent.width - 170px; text: root.title; }
+    T {
+        x: parent.width - 134px; y: 8px; height: 24px; width: 120px;
+        horizontal-alignment: right;
+        color: Theme.dim;
+        text: root.shown == 100 && root.top-label != "" ? root.top-label : root.shown + " %";
+    }
+    fs := FocusScope {
+        x: 14px; y: 34px; width: parent.width - 28px; height: 28px;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) { root.committed(min(100, root.value + root.step)); return accept; }
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) { root.committed(max(root.minimum, root.value - root.step)); return accept; }
+            reject
+        }
+        track := Rectangle {
+            height: 4px; border-radius: 2px; background: Theme.control;
+            Rectangle { x: 0; width: 10px + (parent.width - 20px) * root.ratio; border-radius: 2px; background: Theme.accent; }
+        }
+        Rectangle {
+            width: 20px; height: 20px; border-radius: 10px;
+            x: (parent.width - 20px) * root.ratio;
+            background: Theme.dark ? #454545 : #ffffff;
+            border-width: fs.has-focus ? 2px : 1px;
+            border-color: fs.has-focus ? Theme.text : Theme.stroke;
+            Rectangle { width: ta.has-hover ? 14px : 12px; height: self.width; border-radius: self.width / 2; background: Theme.accent; }
+        }
+        ta := TouchArea {
+            function at(x: length) -> int {
+                min(100, max(root.minimum, root.minimum + round((x - 10px) / (self.width - 20px) * (100 - root.minimum) / root.step) * root.step))
+            }
+            pointer-event(e) => {
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.down) { root.drag = at(self.mouse-x); }
+                if (e.button == PointerEventButton.left && e.kind == PointerEventKind.up) { root.committed(root.drag); }
+            }
+            moved => { root.drag = at(self.mouse-x); }
+        }
+    }
+}
+
+component IconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    callback clicked;
+    width: 32px;
+    height: 32px;
+    border-radius: 4px;
+    background: ta.has-hover ? Theme.control.with-alpha(0.25) : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+        ta := TouchArea { clicked => { root.clicked(); } }
+    }
+    T { text: root.icon; font-family: Theme.icons; font-size: 14px; horizontal-alignment: center; width: 100%; }
+    Focus { shown: fs.has-focus; border-radius: 4px; }
+}
+
+component Stepper inherits Rectangle {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> value;
+    callback step(int);
+    height: 44px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.card;
+    T { x: 14px; width: 20px; text: root.icon; font-family: Theme.icons; font-size: 16px; }
+    T { x: 46px; width: parent.width - 210px; text: root.title; }
+    IconButton { x: parent.width - 160px; icon: "\u{E76B}"; label: root.title + ": menos"; clicked => { root.step(-1); } }
+    T { x: parent.width - 128px; width: 86px; text: root.value; horizontal-alignment: center; color: Theme.dim; }
+    IconButton { x: parent.width - 42px; icon: "\u{E76C}"; label: root.title + ": más"; clicked => { root.step(1); } }
+}
+
+component PushButton inherits Rectangle {
+    in property <string> label;
+    in property <bool> primary;
+    callback clicked;
+    horizontal-stretch: 1;
+    height: 34px;
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: primary ? Theme.accent : Theme.stroke;
+    background: primary ? (ta.has-hover ? Theme.accent.with-alpha(0.9) : Theme.accent) : (ta.has-hover ? Theme.card-hover : Theme.card);
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) { root.clicked(); return accept; }
+            reject
+        }
+        ta := TouchArea { clicked => { root.clicked(); } }
+    }
+    T { width: 100%; text: root.label; horizontal-alignment: center; color: root.primary ? Theme.on-accent : Theme.text; }
+    Focus { shown: fs.has-focus; border-radius: 5px; }
+}
+
+component Heading inherits T {
+    font-weight: 600;
+    height: 24px;
+}
+
+component InfoRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 26px;
+    accessible-role: text;
+    accessible-label: root.label + ": " + root.value;
+    T { x: 14px; width: parent.width * 0.5 - 14px; text: root.label; font-size: 13px; color: Theme.dim; }
+    T { x: parent.width * 0.42; width: parent.width * 0.58 - 14px; text: root.value; font-size: 13px; horizontal-alignment: right; }
+}
+
+component Card inherits Rectangle {
+    border-radius: 5px;
+    border-width: 1px;
+    border-color: Theme.stroke;
+    background: Theme.card;
+    VerticalLayout { padding-top: 6px; padding-bottom: 6px; @children }
+}
+
+component PageHeader inherits HorizontalLayout {
+    in property <string> title;
+    callback back;
+    height: 32px;
+    spacing: 6px;
+    IconButton { icon: "\u{E72B}"; label: "Volver"; clicked => { root.back(); } }
+    T { text: root.title; font-weight: 600; horizontal-stretch: 1; }
+}
+
+export component Panel inherits Window {
+    title: "EcoPanelFlyout";
+    icon: @image-url("../assets/ecopanel-256.png");
+    no-frame: true;
+    always-on-top: true;
+    width: 360px;
+    height: 520px;
+    background: Theme.bg;
+    default-font-family: "Segoe UI Variable Text";
+
+    in property <int> plan;                 // 0 equilibrado, 1 economizador, 2 otro
+    in property <string> battery-icon: "\u{E83F}";
+    in property <string> battery-text;
+    in property <string> gpu-text;
+    in property <string> error-text;
+    in property <int> cpu-max: 100;
+    in property <bool> turbo-off;
+    in property <bool> has-brightness;
+    in property <bool> brightness-on;
+    in property <int> brightness: 40;
+    in property <bool> efficiency;
+    in property <bool> energy-saver;
+    in property <bool> radios;
+    in property <bool> nvme-full;
+    in property <bool> hz60;
+    in property <string> hz-note;
+    in property <string> screen-off;
+    in property <string> sleep;
+    in property <bool> auto-switch;
+    in property <bool> autostart;
+    in property <bool> quick-button;
+    in property <bool> quick-busy;
+    in property <string> quick-note;
+    in property <bool> dynamic-icon;
+    in-out property <int> page;             // 0 inicio, 1 ajustes, 2 batería
+    in property <float> meter-percent;
+    in property <int> meter-windows;
+    in property <string> meter-left;
+    in property <string> meter-open;
+    in property <string> meter-battery;
+    in property <string> meter-used;
+    in property <string> meter-full;
+    in property <string> meter-history;
+    in property <string> meter-capacity;
+    in property <int> meter-learned;
+    in property <int> meter-jumps;
+    in property <string> version;
+    in-out property <bool> open;
+
+    callback set-plan(int);
+    callback set-number(string, int);
+    callback set-flag(string, bool);
+    callback recommended;
+    callback restore;
+    callback close-panel;
+    callback forget-history;
+
+    FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Escape) {
+                if (root.page != 0) { root.page = 0; } else { root.close-panel(); }
+                return accept;
+            }
+            reject
+        }
+
+        content := Rectangle {
+            y: root.open ? 0px : 28px;
+            animate y { duration: 160ms; easing: ease-out; }
+
+            if root.page == 0: VerticalLayout {
+                padding: 16px;
+                padding-bottom: 60px;
+                spacing: 6px;
+                alignment: start;
+                HorizontalLayout {
+                    spacing: 12px;
+                    Tile { icon: "\u{E8BE}"; label: "Economizador"; active: root.plan == 1; clicked => { root.set-plan(1); } }
+                    Tile { icon: "\u{E945}"; label: "Equilibrado"; active: root.plan == 0; clicked => { root.set-plan(0); } }
+                }
+                Heading { text: "Ahorro extra en Economizador"; }
+                ToggleRow { icon: "\u{E945}"; title: "Desactivar turbo del CPU"; note: "Menos calor y consumo"; on: root.turbo-off; toggled(v) => { root.set-flag("turbo_off", v); } }
+                SliderRow { icon: "\u{E950}"; title: "CPU máximo"; minimum: 30; value: root.cpu-max; top-label: "Sin límite"; committed(v) => { root.set-number("cpu_max", v); } }
+                if root.has-brightness: ToggleRow { icon: "\u{E706}"; title: "Fijar brillo"; on: root.brightness-on; toggled(v) => { root.set-flag("brightness_on", v); } }
+                if root.has-brightness && root.brightness-on: SliderRow { icon: "\u{E706}"; title: "Brillo"; minimum: 0; value: root.brightness; committed(v) => { root.set-number("brightness", v); } }
+                if root.error-text != "": Text { text: root.error-text; color: Theme.dark ? #ff99a4 : #c42b1c; font-size: 12px; wrap: word-wrap; }
+                if root.error-text == "" && root.gpu-text != "": Text { text: root.gpu-text; color: Theme.dim; font-size: 12px; wrap: word-wrap; }
+            }
+
+            if root.page == 1: VerticalLayout {
+                padding: 12px;
+                padding-bottom: 48px;
+                spacing: 6px;
+                PageHeader { title: "Más ajustes"; back => { root.page = 0; } }
+                ScrollView {
+                    vertical-stretch: 1;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        padding: 4px;
+                        padding-right: 14px;
+                        spacing: 6px;
+                        alignment: start;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            PushButton { label: "Recomendado"; primary: true; clicked => { root.recommended(); } }
+                            PushButton { label: "Restaurar"; clicked => { root.restore(); } }
+                        }
+                        Heading { text: "Economizador"; }
+                        ToggleRow { icon: "\u{E950}"; title: "Priorizar eficiencia"; note: "El CPU acelera más despacio"; on: root.efficiency; toggled(v) => { root.set-flag("prefer_efficiency", v); } }
+                        ToggleRow { icon: "\u{E8BE}"; title: "Ahorro de batería"; note: "Siempre activo con batería"; on: root.energy-saver; toggled(v) => { root.set-flag("energy_saver", v); } }
+                        ToggleRow { icon: "\u{E701}"; title: "Wi-Fi y USB"; note: "Ahorro máximo"; on: root.radios; toggled(v) => { root.set-flag("radios", v); } }
+                        ToggleRow { icon: "\u{E7F4}"; title: "Pantallas a 60 Hz"; note: root.hz-note; on: root.hz60; toggled(v) => { root.set-flag("hz60", v); } }
+                        Stepper { icon: "\u{E7E8}"; title: "Apagar pantalla"; value: root.screen-off; step(d) => { root.set-number("screen_off", d); } }
+                        Stepper { icon: "\u{E708}"; title: "Suspender"; value: root.sleep; step(d) => { root.set-number("sleep", d); } }
+                        Heading { text: "Rendimiento"; }
+                        ToggleRow { icon: "\u{EDA2}"; title: "NVMe sin límites"; note: "En ambos planes, también con batería"; on: root.nvme-full; toggled(v) => { root.set-flag("nvme_full", v); } }
+                        Heading { text: "Aplicación"; }
+                        ToggleRow { icon: "\u{E8AB}"; title: "Cambio automático"; note: "Según el cargador"; on: root.auto-switch; toggled(v) => { root.set-flag("auto_switch", v); } }
+                        ToggleRow { icon: "\u{E7E7}"; title: "Iniciar con Windows"; on: root.autostart; toggled(v) => { root.set-flag("autostart", v); } }
+                        ToggleRow { icon: "\u{E713}"; title: "Botón junto a la tuerca"; note: root.quick-note; on: root.quick-button; toggled(v) => { if (!root.quick-busy) { root.set-flag("quick_button", v); } } }
+                        if root.quick-button: ToggleRow { icon: "\u{E790}"; title: "Icono según el plan"; note: "Recarga Win+A al cambiar de plan"; on: root.dynamic-icon; toggled(v) => { root.set-flag("dynamic_icon", v); } }
+                        Heading { text: "Acerca de"; }
+                        Card {
+                            VerticalLayout {
+                                padding: 8px;
+                                padding-left: 14px;
+                                padding-right: 14px;
+                                spacing: 4px;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Image { source: @image-url("../assets/ecopanel-256.png"); width: 40px; height: 40px; }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        T { text: "EcoPanel"; font-weight: 600; }
+                                        T { text: "Versión " + root.version; font-size: 12px; color: Theme.dim; }
+                                    }
+                                }
+                                Text { text: "Diseñado y desarrollado por Omar Ernesto Rivera Hernández."; font-size: 13px; color: Theme.text; wrap: word-wrap; }
+                                Text { text: "© 2026 · Interfaz creada con Slint"; font-size: 12px; color: Theme.dim; wrap: word-wrap; }
+                            }
+                        }
+                        if root.error-text != "": Text { text: root.error-text; color: Theme.dark ? #ff99a4 : #c42b1c; font-size: 12px; wrap: word-wrap; }
+                    }
+                }
+            }
+
+            if root.page == 2: VerticalLayout {
+                padding: 12px;
+                padding-bottom: 48px;
+                spacing: 6px;
+                PageHeader { title: "Batería"; back => { root.page = 0; } }
+                ScrollView {
+                    vertical-stretch: 1;
+                    horizontal-scrollbar-policy: always-off;
+                    VerticalLayout {
+                        padding: 4px;
+                        padding-right: 14px;
+                        spacing: 6px;
+                        alignment: start;
+                        HorizontalLayout {
+                            height: 50px;
+                            T { text: round(root.meter-percent) + " %"; font-size: 40px; font-weight: 600; horizontal-stretch: 1; }
+                            T { text: "Windows dice " + root.meter-windows + " %"; font-size: 12px; color: Theme.dim; horizontal-alignment: right; }
+                        }
+                        Rectangle {
+                            height: 8px;
+                            border-radius: 4px;
+                            background: Theme.stroke;
+                            clip: true;
+                            Rectangle {
+                                x: 0;
+                                width: parent.width * min(1, root.meter-percent / 100);
+                                background: root.meter-percent <= 15 ? (Theme.dark ? #ff99a4 : #c42b1c) : Theme.accent;
+                            }
+                        }
+                        T { text: root.meter-left; height: 24px; }
+                        Heading { text: "Desde que se abrió EcoPanel"; }
+                        Card {
+                            InfoRow { label: "Tiempo abierto"; value: root.meter-open; }
+                            InfoRow { label: "Con batería"; value: root.meter-battery; }
+                            InfoRow { label: "Gastado"; value: root.meter-used; }
+                            InfoRow { label: "Saltos ignorados"; value: root.meter-jumps; }
+                        }
+                        Heading { text: "Promedio de tu historial"; }
+                        Card {
+                            InfoRow { label: "Carga completa"; value: root.meter-full; }
+                            InfoRow { label: "Consumo medio"; value: root.meter-history; }
+                            InfoRow { label: "Capacidad"; value: root.meter-capacity; }
+                            InfoRow { label: "Aprendido"; value: root.meter-learned + " de 100 puntos"; }
+                        }
+                        Text {
+                            text: root.meter-learned < 60 ? "Se vuelve más preciso cada vez que usas la batería. Una descarga larga le ayuda mucho." : "Medidor ajustado a tu batería.";
+                            font-size: 12px;
+                            color: Theme.dim;
+                            wrap: word-wrap;
+                        }
+                        forget := PushButton {
+                            property <bool> armed;
+                            label: armed ? "Pulsa otra vez para borrarlo" : "Borrar historial";
+                            clicked => {
+                                if (self.armed) { root.forget-history(); self.armed = false; } else { self.armed = true; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            y: parent.height - 48px;
+            height: 48px;
+            background: Theme.footer;
+            Rectangle { y: 0; height: 1px; background: Theme.stroke; }
+            T { x: 16px; width: 20px; text: root.battery-icon; font-family: Theme.icons; font-size: 18px; }
+            T { x: 46px; width: parent.width - 100px; text: root.battery-text; font-size: 12px; }
+            footer-area := TouchArea { x: 6px; y: 6px; width: parent.width - 58px; height: 36px; clicked => { root.page = root.page == 2 ? 0 : 2; } }
+            Rectangle {
+                x: 6px; y: 6px; width: parent.width - 58px; height: 36px;
+                border-radius: 4px;
+                background: footer-area.has-hover ? Theme.control.with-alpha(0.18) : transparent;
+                accessible-role: button;
+                accessible-label: "Detalles de la batería";
+                accessible-action-default => { root.page = root.page == 2 ? 0 : 2; }
+            }
+            IconButton { x: parent.width - 44px; icon: root.page == 1 ? "\u{E711}" : "\u{E713}"; label: "Más ajustes"; clicked => { root.page = root.page == 1 ? 0 : 1; } }
+        }
+    }
+}
