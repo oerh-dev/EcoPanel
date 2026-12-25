@@ -17,6 +17,8 @@ pub const WM_SHOW: u32 = WM_APP + 2;
 pub const WM_QUIT_APP: u32 = WM_APP + 3;
 const WM_TIP: u32 = WM_APP + 4;
 const WM_NOTE: u32 = WM_APP + 5;
+/// Reintenta poner el icono si la barra de tareas aún no respondía.
+const TRAY_TIMER: usize = 1;
 const ACTIVE_SCHEME: GUID = GUID::from_u128(0x31f9f286_5084_42fe_b720_2b0264993763);
 
 #[derive(Clone, Copy, Debug)]
@@ -106,7 +108,18 @@ fn balloon(h: HWND, title: &str, text: &str) {
     }
 }
 
-fn tray(h: HWND, action: NOTIFY_ICON_MESSAGE) {
+/// Pone o actualiza el icono. Recién iniciada la sesión la barra puede no estar lista.
+fn show_tray(h: HWND) {
+    unsafe {
+        if tray(h, NIM_MODIFY) || tray(h, NIM_ADD) {
+            let _ = KillTimer(Some(h), TRAY_TIMER);
+        } else {
+            SetTimer(Some(h), TRAY_TIMER, 1000, None);
+        }
+    }
+}
+
+fn tray(h: HWND, action: NOTIFY_ICON_MESSAGE) -> bool {
     TRAY.with_borrow(|(saver, tip)| unsafe {
         let mut d = NOTIFYICONDATAW {
             cbSize: size_of::<NOTIFYICONDATAW>() as u32,
@@ -126,12 +139,13 @@ fn tray(h: HWND, action: NOTIFY_ICON_MESSAGE) {
         {
             d.hIcon = HICON(i.0);
         }
-        let _ = Shell_NotifyIconW(action, &d);
-        if action == NIM_ADD {
+        let ok = Shell_NotifyIconW(action, &d).as_bool();
+        if ok && action == NIM_ADD {
             d.Anonymous.uVersion = NOTIFYICON_VERSION_4;
             let _ = Shell_NotifyIconW(NIM_SETVERSION, &d);
         }
-    });
+        ok
+    })
 }
 
 fn menu(h: HWND) {
@@ -174,8 +188,9 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_TIP => {
             let tip = unsafe { *Box::from_raw(lp.0 as *mut String) };
             TRAY.set((wp.0 != 0, tip));
-            tray(h, NIM_MODIFY);
+            show_tray(h);
         }
+        WM_TIMER if wp.0 == TRAY_TIMER => show_tray(h),
         WM_NOTE => {
             let n = unsafe { *Box::from_raw(lp.0 as *mut (String, String)) };
             balloon(h, &n.0, &n.1);
@@ -202,7 +217,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             tray(h, NIM_DELETE);
             unsafe { PostQuitMessage(0) };
         }
-        m if m == taskbar => tray(h, NIM_ADD),
+        m if m == taskbar => show_tray(h),
         _ => return unsafe { DefWindowProcW(h, msg, wp, lp) },
     }
     LRESULT(0)
@@ -230,7 +245,7 @@ pub fn start(sink: fn(Event)) {
         };
         let _ = SHELL_HWND.set(h.0 as isize);
         TRAY.set((false, "EcoPanel".into()));
-        tray(h, NIM_ADD);
+        show_tray(h);
         // Win+Alt+B ya lo usa Windows (HDR), por eso Ctrl+Alt+B.
         let _ = RegisterHotKey(Some(h), 1, MOD_CONTROL | MOD_ALT | MOD_NOREPEAT, 'B' as u32);
         let _ = RegisterPowerSettingNotification(HANDLE(h.0), &ACTIVE_SCHEME, DEVICE_NOTIFY_WINDOW_HANDLE);

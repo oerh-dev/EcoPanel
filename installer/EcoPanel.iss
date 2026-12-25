@@ -1,5 +1,5 @@
 ﻿; Instalador de EcoPanel. Se compila con compilar.ps1
-#define Version "1.1.0"
+#define Version "1.2.0"
 #ifndef Exe
   #define Exe "..\target\release\ecopanel.exe"
 #endif
@@ -44,7 +44,7 @@ FinishedLabel=EcoPanel está instalado. Lo encontrarás en la bandeja, junto al 
 
 [Tasks]
 Name: "boton"; Description: "Añadir EcoPanel junto a la tuerca de Acciones rápidas (Win+A)"; GroupDescription: "Integración con Windows 11:"
-Name: "inicio"; Description: "Iniciar EcoPanel con Windows"; GroupDescription: "Integración con Windows 11:"
+Name: "inicio"; Description: "Iniciar EcoPanel con Windows, antes que los demás programas"; GroupDescription: "Integración con Windows 11:"
 
 [Files]
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "EcoPanel.exe"; Flags: ignoreversion

@@ -21,6 +21,9 @@ Actívalo en **Más ajustes → Cambio automático**.
 
 El icono junto a la tuerca es verde en Economizador y azul en los demás planes. Windows solo relee la imagen al recargar el panel, así que EcoPanel lo recarga unos segundos después de cambiar de plan y nunca con `Win + A` abierto. Se desactiva en **Más ajustes → Icono según el plan**.
 
+## Inicio con Windows
+EcoPanel se abre con una tarea de inicio de sesión (`EcoPanel-<usuario>` en el Programador de tareas), sin esperar la cola de programas de inicio de Windows y con prioridad alta al arrancar. No es un servicio porque Windows no permite que los servicios muestren iconos ni ventanas. Se activa o desactiva en **Más ajustes → Iniciar con Windows**; el desinstalador borra la tarea.
+
 ## Qué modifica
 - El plan Economizador. En Equilibrado solo cambia los límites del SSD.
 - **NVMe sin límites** viene activado: quita en ambos planes el ahorro de PCIe y los estados lentos del NVMe, también con batería. Gasta algo más en reposo.

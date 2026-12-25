@@ -630,6 +630,10 @@ fn main() {
             if !tray_only {
                 a.show();
             }
+            integration::normal_priority();
+            if tray_only {
+                std::thread::spawn(integration::upgrade_autostart);
+            }
         })
     });
     slint::run_event_loop_until_quit().expect("falló el bucle de eventos");

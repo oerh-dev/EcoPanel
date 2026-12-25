@@ -407,7 +407,7 @@ export component Panel inherits Window {
                         ToggleRow { icon: "\u{EDA2}"; title: "NVMe sin límites"; note: "En ambos planes, también con batería"; on: root.nvme-full; toggled(v) => { root.set-flag("nvme_full", v); } }
                         Heading { text: "Aplicación"; }
                         ToggleRow { icon: "\u{E8AB}"; title: "Cambio automático"; note: "Según el cargador"; on: root.auto-switch; toggled(v) => { root.set-flag("auto_switch", v); } }
-                        ToggleRow { icon: "\u{E7E7}"; title: "Iniciar con Windows"; on: root.autostart; toggled(v) => { root.set-flag("autostart", v); } }
+                        ToggleRow { icon: "\u{E7E7}"; title: "Iniciar con Windows"; note: "Antes que los demás programas"; on: root.autostart; toggled(v) => { root.set-flag("autostart", v); } }
                         ToggleRow { icon: "\u{E713}"; title: "Botón junto a la tuerca"; note: root.quick-note; on: root.quick-button; toggled(v) => { if (!root.quick-busy) { root.set-flag("quick_button", v); } } }
                         if root.quick-button: ToggleRow { icon: "\u{E790}"; title: "Icono según el plan"; note: "Recarga Win+A al cambiar de plan"; on: root.dynamic-icon; toggled(v) => { root.set-flag("dynamic_icon", v); } }
                         Heading { text: "Acerca de"; }

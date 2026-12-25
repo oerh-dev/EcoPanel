@@ -6,10 +6,12 @@ use windows::Win32::Foundation::{CloseHandle, ERROR_SUCCESS};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::*;
+use windows::Win32::System::TaskScheduler::*;
 use windows::Win32::System::Threading::*;
+use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Shell::{IShellLinkW, SHCNE_UPDATEITEM, SHCNF_PATHW, SHChangeNotify, ShellLink};
 use windows::Win32::UI::WindowsAndMessaging::{FindWindowExW, GetWindowThreadProcessId, IsWindowVisible};
-use windows::core::{HSTRING, Interface, PCWSTR, PWSTR, w};
+use windows::core::{BSTR, HSTRING, Interface, PCWSTR, PWSTR, w};
 
 /// Debe coincidir con AppUserModelID en installer/EcoPanel.iss.
 pub const APP_ID: &str = "EcoPanel.App";
@@ -158,19 +160,17 @@ pub fn set_button(on: bool) -> io::Result<bool> {
     Ok(true)
 }
 
-pub fn autostart() -> bool {
-    unsafe {
-        RegGetValueW(HKEY_CURRENT_USER, RUN, w!("EcoPanel"), RRF_RT_REG_SZ, None, None, None) == ERROR_SUCCESS
-    }
+fn in_run_key() -> bool {
+    unsafe { RegGetValueW(HKEY_CURRENT_USER, RUN, w!("EcoPanel"), RRF_RT_REG_SZ, None, None, None) == ERROR_SUCCESS }
 }
 
-pub fn set_autostart(on: bool) -> io::Result<()> {
+fn set_run_key(on: bool) -> io::Result<()> {
     let r = unsafe {
         if on {
             let cmd = HSTRING::from(format!("\"{}\" --tray", std::env::current_exe()?.display()));
             let bytes = (cmd.len() as u32 + 1) * 2;
             RegSetKeyValueW(HKEY_CURRENT_USER, RUN, w!("EcoPanel"), REG_SZ.0, Some(cmd.as_ptr().cast()), bytes)
-        } else if autostart() {
+        } else if in_run_key() {
             RegDeleteKeyValueW(HKEY_CURRENT_USER, RUN, w!("EcoPanel"))
         } else {
             ERROR_SUCCESS
@@ -179,14 +179,117 @@ pub fn set_autostart(on: bool) -> io::Result<()> {
     if r == ERROR_SUCCESS { Ok(()) } else { Err(io::Error::from_raw_os_error(r.0 as i32)) }
 }
 
+fn escape_xml(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// Tarea al iniciar sesión. Los valores por defecto no sirven: no arrancaría con batería, se
+/// cerraría a los 3 días y tendría prioridad baja (7). Aquí es 3, por encima de lo normal.
+fn task_xml(user: &str, exe: &str) -> String {
+    let (user, exe) = (escape_xml(user), escape_xml(exe));
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-16"?>
+<Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
+  <RegistrationInfo><Description>Abre EcoPanel al iniciar sesión.</Description></RegistrationInfo>
+  <Triggers><LogonTrigger><Enabled>true</Enabled><UserId>{user}</UserId></LogonTrigger></Triggers>
+  <Principals><Principal id="Author"><UserId>{user}</UserId><LogonType>InteractiveToken</LogonType><RunLevel>LeastPrivilege</RunLevel></Principal></Principals>
+  <Settings>
+    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
+    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
+    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>
+    <Priority>3</Priority>
+  </Settings>
+  <Actions Context="Author"><Exec><Command>{exe}</Command><Arguments>--tray</Arguments></Exec></Actions>
+</Task>"#
+    )
+}
+
+/// Abre el Programador de tareas y pasa la carpeta, el nombre de la tarea y el usuario.
+fn with_tasks<T>(f: impl FnOnce(&ITaskFolder, &BSTR, &str) -> windows::core::Result<T>) -> windows::core::Result<T> {
+    unsafe {
+        let init = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let result = (|| {
+            let service: ITaskService = CoCreateInstance(&TaskScheduler, None, CLSCTX_INPROC_SERVER)?;
+            let none = VARIANT::default();
+            service.Connect(&none, &none, &none, &none)?;
+            let name = String::from_utf16_lossy(&service.ConnectedUser()?);
+            let user = format!(r"{}\{name}", String::from_utf16_lossy(&service.ConnectedDomain()?));
+            // Cada usuario la suya: la carpeta es común a todo el equipo.
+            f(&service.GetFolder(&BSTR::from(r"\"))?, &BSTR::from(format!("EcoPanel-{name}")), &user)
+        })();
+        if init.is_ok() {
+            CoUninitialize();
+        }
+        result
+    }
+}
+
+fn has_task() -> bool {
+    with_tasks(|folder, name, _| unsafe { folder.GetTask(name)?.Enabled() }).is_ok_and(|v| v.as_bool())
+}
+
+fn create_task() -> windows::core::Result<()> {
+    let exe = std::env::current_exe().unwrap_or_default().display().to_string();
+    with_tasks(|folder, name, user| unsafe {
+        let none = VARIANT::default();
+        let xml = BSTR::from(task_xml(user, &exe));
+        folder.RegisterTask(name, &xml, TASK_CREATE_OR_UPDATE.0, &none, &none, TASK_LOGON_INTERACTIVE_TOKEN, &none)?;
+        Ok(())
+    })
+}
+
+fn delete_task() -> windows::core::Result<()> {
+    with_tasks(|folder, name, _| unsafe {
+        if folder.GetTask(name).is_ok() { folder.DeleteTask(name, 0) } else { Ok(()) }
+    })
+}
+
+pub fn autostart() -> bool {
+    in_run_key() || has_task()
+}
+
+/// Usa una tarea de inicio de sesión, que no espera la cola de programas de inicio de Windows.
+/// Si el equipo no permite crearla, recurre a esa cola.
+pub fn set_autostart(on: bool) -> io::Result<()> {
+    if on {
+        return if create_task().is_ok() { set_run_key(false) } else { set_run_key(true) };
+    }
+    let task = delete_task();
+    set_run_key(false)?;
+    task.map_err(io::Error::other)
+}
+
+/// Pasa a la tarea a quien venga de una versión que usaba la cola de inicio.
+pub fn upgrade_autostart() {
+    if in_run_key() {
+        let _ = set_autostart(true);
+    }
+}
+
+/// La tarea arranca con prioridad alta solo para abrir antes: después vuelve a la normal.
+pub fn normal_priority() {
+    unsafe {
+        let _ = SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::is_ours;
+    use super::{is_ours, task_xml};
 
     #[test]
     fn reconoce_solo_nuestro_boton() {
         assert!(is_ours(r#"{"entryPoints":[{"appId":"EcoPanel.App"}]}"#));
         assert!(!is_ours(r#"{"entryPoints":[{"appId":"Acer.Sense"}]}"#));
         assert!(!is_ours("no es json"));
+    }
+
+    #[test]
+    fn la_tarea_arranca_con_bateria_y_escapa_nombres() {
+        let x = task_xml(r"PC\Ana & Leo", r"C:\Users\Ana & Leo\EcoPanel.exe");
+        assert!(x.contains("<DisallowStartIfOnBatteries>false<"));
+        assert!(x.contains(r"<UserId>PC\Ana &amp; Leo</UserId>"));
+        assert!(!x.contains("Ana & Leo"));
     }
 }
