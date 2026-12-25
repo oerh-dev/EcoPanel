@@ -31,6 +31,8 @@ pub enum Event {
     /// Se conectó o desconectó el cargador, o cambió la carga.
     PowerSource,
     ThemeChanged,
+    /// Cambió la resolución o la frecuencia de algún monitor.
+    DisplayChanged,
     /// Windows va a suspender o a apagarse.
     GoingDown,
     Quit,
@@ -179,6 +181,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             balloon(h, &n.0, &n.1);
         }
         WM_HOTKEY => emit(Event::Toggle),
+        WM_DISPLAYCHANGE => emit(Event::DisplayChanged),
         WM_SETTINGCHANGE => emit(Event::ThemeChanged),
         WM_POWERBROADCAST => {
             if wp.0 as u32 == PBT_POWERSETTINGCHANGE {

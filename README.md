@@ -2,6 +2,18 @@
 
 Panel para Windows 11 que alterna los planes **Economizador** y **Equilibrado**, y ajusta cuánto ahorra Economizador.
 
+## ⚡ Función estrella: cambia de plan con el cargador
+**Desconecta el cargador y EcoPanel activa Economizador. Vuelve a conectarlo y regresa a Equilibrado.** Sin abrir el Panel de control ni acordarte de nada.
+
+Windows no permite alternar por sí solo entre esos dos planes según el cargador. EcoPanel sí, y aplica al momento los ajustes de ahorro que hayas elegido: turbo y límite del CPU, brillo, pantallas a 60 Hz y más.
+
+Actívalo en **Más ajustes → Cambio automático**.
+
+## También incluye
+- **Medidor de batería propio**, que baja de forma continua aunque el porcentaje de Windows dé saltos.
+- **NVMe sin límites**, para que los planes no ralenticen el SSD con batería.
+- **Acceso junto a la tuerca** de Acciones rápidas (`Win + A`), con un icono que cambia según el plan.
+
 ## Cómo se abre
 - Icono de la bandeja, junto al reloj. Con clic derecho, menú rápido.
 - `Ctrl + Alt + B`.

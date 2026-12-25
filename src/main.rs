@@ -84,6 +84,14 @@ fn step_time(v: Option<u32>, d: i32) -> Option<u32> {
     TIMES[(i + d.signum()).clamp(0, TIMES.len() as i32 - 1) as usize]
 }
 
+fn hz_note(on: bool, saver: bool, hz: u32) -> String {
+    match (on, saver) {
+        (true, false) if hz > 61 => format!("En Economizador  ·  ahora {hz} Hz"),
+        (false, _) if hz <= 61 => "Ya están a 60 Hz".into(),
+        _ => format!("Ahora: {hz} Hz"),
+    }
+}
+
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
 }
@@ -157,6 +165,7 @@ impl App {
         u.set_sleep(time_label(c.sleep).into());
         u.set_auto_switch(c.auto_switch);
         u.set_dynamic_icon(c.dynamic_icon);
+        u.set_hz_note(hz_note(c.hz60, saver, display::max_hz()).into());
         self.refresh_battery();
         self.schedule_icon();
     }
@@ -363,8 +372,6 @@ impl App {
         self.theme();
         self.refresh();
         self.ui.set_has_brightness(display::brightness().is_some());
-        let hz = display::max_hz();
-        self.ui.set_hz_note(if hz > 61 { format!("Ahora: {hz} Hz") } else { "Ya están a 60 Hz".into() }.into());
         self.ui.set_autostart(integration::autostart());
         self.ui.set_quick_button(integration::button_enabled());
         if !self.ui.get_quick_busy() {
@@ -465,6 +472,7 @@ impl App {
                 self.save_history();
             }
             Event::ThemeChanged => self.theme(),
+            Event::DisplayChanged => self.refresh(),
             Event::Quit => {
                 self.meter.mark_clean();
                 self.save_history();
@@ -637,6 +645,14 @@ mod tests {
         assert_eq!(step_time(None, 1), Some(60));
         assert_eq!(step_time(Some(0), 1), Some(0));
         assert_eq!(time_label(Some(300)), "5 min");
+    }
+
+    #[test]
+    fn nota_de_hercios() {
+        assert_eq!(hz_note(false, true, 144), "Ahora: 144 Hz");
+        assert_eq!(hz_note(true, true, 60), "Ahora: 60 Hz");
+        assert_eq!(hz_note(true, false, 144), "En Economizador  ·  ahora 144 Hz");
+        assert_eq!(hz_note(false, false, 60), "Ya están a 60 Hz");
     }
 
     #[test]
