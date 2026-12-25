@@ -25,7 +25,36 @@ El porcentaje de Windows depende de la capacidad que declara la batería, que en
 ## Autor
 Diseñado y desarrollado por Omar Ernesto Rivera Hernández. © 2026.
 
+## Requisitos
+**Para usarlo:** Windows 11 de 64 bits. El instalador lo incluye todo.
+
+**Para compilarlo:**
+
+| Herramienta | Para qué |
+|---|---|
+| [Rust](https://rustup.rs) estable, `x86_64-pc-windows-msvc` | Compilar el programa (probado con 1.101) |
+| [Visual Studio Build Tools](https://visualstudio.microsoft.com/es/downloads/) con «Desarrollo para el escritorio con C++» | Enlazador y SDK de Windows 11 |
+| [Inno Setup 7](https://jrsoftware.org/isinfo.php) | Crear el instalador |
+
+### Dependencias de Rust
+Cargo las descarga solo al compilar.
+
+| Crate | Versión | Para qué |
+|---|---|---|
+| [`slint`](https://crates.io/crates/slint) | 1.19 | Interfaz |
+| [`windows`](https://crates.io/crates/windows) | 0.101 | Funciones de Windows: energía, bandeja, pantalla y registro |
+| [`serde`](https://crates.io/crates/serde) y [`serde_json`](https://crates.io/crates/serde_json) | 1.0 | Guardar los ajustes y el historial |
+| [`slint-build`](https://crates.io/crates/slint-build) | 1.19 | Compilar la interfaz (solo al compilar) |
+| [`winresource`](https://crates.io/crates/winresource) | 0.1 | Icono y datos del ejecutable (solo al compilar) |
+
 ## Compilar
-`compilar.ps1` genera `dist\EcoPanel-Instalador.exe`. `assets\crear-logos.ps1` regenera los logos.
+```powershell
+git clone https://github.com/oerh-dev/EcoPanel.git
+cd EcoPanel
+cargo test --release
+powershell -ExecutionPolicy Bypass -File .\compilar.ps1
+```
+
+El instalador queda en `dist\EcoPanel-Instalador.exe`. `assets\crear-logos.ps1` regenera los logos.
 
 La interfaz usa [Slint](https://slint.dev) bajo su licencia gratuita, que pide atribución si distribuyes la app.
