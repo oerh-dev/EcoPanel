@@ -92,6 +92,12 @@ fn hz_note(on: bool, saver: bool, hz: u32) -> String {
     }
 }
 
+/// Plan al que hay que cambiar según el cargador, o None si ya está bien.
+fn charger_plan(auto: bool, on_ac: bool, active: Option<GUID>) -> Option<GUID> {
+    let want = if on_ac { power::BALANCED } else { power::SAVER };
+    (auto && active != Some(want)).then_some(want)
+}
+
 fn unix_now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_secs()
 }
@@ -346,11 +352,22 @@ impl App {
             }
         }
         let want = saver && self.cfg.hz60;
-        if want && !self.cfg.hz_changed {
-            self.cfg.hz_changed = display::limit_to_60hz();
+        // Windows olvida los 60 Hz al reiniciar: se mira la pantalla, no lo que se hizo antes.
+        if want && display::max_hz() > 61 {
+            self.cfg.hz_changed |= display::limit_to_60hz();
         } else if !want && self.cfg.hz_changed {
             display::restore_hz();
             self.cfg.hz_changed = false;
+        }
+    }
+
+    /// Pone el plan que toca según el cargador, aunque este no haya cambiado: al iniciar o al
+    /// activar el cambio automático.
+    fn follow_charger(&mut self) {
+        self.on_ac = power::battery().on_ac;
+        match charger_plan(self.cfg.auto_switch, self.on_ac, power::active().ok()) {
+            Some(g) => self.set_plan(g),
+            None => self.apply(),
         }
     }
 
@@ -508,7 +525,10 @@ impl App {
                     "radios" => c.radios = on,
                     "nvme_full" => c.nvme_full = on,
                     "hz60" => c.hz60 = on,
-                    "auto_switch" => c.auto_switch = on,
+                    "auto_switch" => {
+                        c.auto_switch = on;
+                        return self.follow_charger();
+                    }
                     "dynamic_icon" => c.dynamic_icon = on,
                     "brightness_on" => c.brightness = on.then_some(40),
                     _ => return,
@@ -624,7 +644,7 @@ fn main() {
         with_app(move |a| {
             a.theme();
             // También deja el NVMe sin límites desde el primer arranque.
-            a.apply();
+            a.follow_charger();
             a.sample();
             a.meter_timer.start(TimerMode::Repeated, Duration::from_secs(10), || with_app(|a| a.sample()));
             if !tray_only {
@@ -649,6 +669,15 @@ mod tests {
         assert_eq!(step_time(None, 1), Some(60));
         assert_eq!(step_time(Some(0), 1), Some(0));
         assert_eq!(time_label(Some(300)), "5 min");
+    }
+
+    #[test]
+    fn el_plan_sigue_al_cargador_al_iniciar() {
+        let (s, b) = (power::SAVER, power::BALANCED);
+        assert_eq!(charger_plan(true, false, Some(b)), Some(s));
+        assert_eq!(charger_plan(true, true, Some(s)), Some(b));
+        assert_eq!(charger_plan(true, false, Some(s)), None);
+        assert_eq!(charger_plan(false, false, Some(b)), None);
     }
 
     #[test]

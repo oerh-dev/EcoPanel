@@ -1,5 +1,5 @@
 ﻿; Instalador de EcoPanel. Se compila con compilar.ps1
-#define Version "1.2.0"
+#define Version "1.2.1"
 #ifndef Exe
   #define Exe "..\target\release\ecopanel.exe"
 #endif

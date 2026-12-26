@@ -203,7 +203,7 @@ unsafe extern "system" fn wndproc(h: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
                 emit(Event::PlanChanged);
             } else if wp.0 as u32 == PBT_APMSUSPEND {
                 emit(Event::GoingDown);
-            } else if wp.0 as u32 == PBT_APMPOWERSTATUSCHANGE {
+            } else if matches!(wp.0 as u32, PBT_APMPOWERSTATUSCHANGE | PBT_APMRESUMEAUTOMATIC) {
                 emit(Event::PowerSource);
             }
             return LRESULT(1);

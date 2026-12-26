@@ -153,7 +153,8 @@ pub fn battery() -> Battery {
     unsafe {
         let mut sps = SYSTEM_POWER_STATUS::default();
         if GetSystemPowerStatus(&mut sps).is_ok() {
-            b.on_ac = sps.ACLineStatus == 1;
+            // 255 = desconocido (posible recién iniciado): no se toma por desconectado.
+            b.on_ac = sps.ACLineStatus != 0;
             b.percent = sps.BatteryLifePercent.min(100);
             b.present = sps.BatteryFlag & 128 == 0 && sps.BatteryFlag != 255;
         }

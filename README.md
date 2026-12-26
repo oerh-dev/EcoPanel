@@ -7,7 +7,7 @@ Panel para Windows 11 que alterna los planes **Economizador** y **Equilibrado**,
 
 Windows no permite alternar por sí solo entre esos dos planes según el cargador. EcoPanel sí, y aplica al momento los ajustes de ahorro que hayas elegido: turbo y límite del CPU, brillo, pantallas a 60 Hz y más.
 
-Actívalo en **Más ajustes → Cambio automático**.
+También lo comprueba al iniciar Windows y al volver de la suspensión. Actívalo en **Más ajustes → Cambio automático**.
 
 ## También incluye
 - **Medidor de batería propio**, que baja de forma continua aunque el porcentaje de Windows dé saltos.
